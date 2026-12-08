@@ -822,15 +822,30 @@ class GlobalBackendcentreonbroker implements GlobalBackendInterface {
         }
 
         $id = (int) $row['host_id'];
+        $search = 'h.name:' . $this->resourceNamePattern($name);
         $uuid = 'h' . $id;
         $endpoint = '/centreon/api/latest/monitoring/resources/hosts/' . $id;
         if ($type === 'service') {
             $id = (int) $row['service_id'];
             $uuid .= '-s' . $id;
             $endpoint .= '/services/' . $id;
+            $search .= ' s.description:' . $this->resourceNamePattern($service);
         }
         $details = ['id' => $id, 'uuid' => $uuid, 'tab' => 'details', 'resourcesDetailsEndpoint' => $endpoint];
-        return $base . '?details=' . rawurlencode(json_encode($details, JSON_THROW_ON_ERROR));
+        $filter = ['criterias' => [['name' => 'search', 'value' => $search]]];
+        return $base . '?' . http_build_query([
+            'details' => json_encode($details, JSON_THROW_ON_ERROR),
+            'filter' => json_encode($filter, JSON_THROW_ON_ERROR),
+        ], '', '&', PHP_QUERY_RFC3986);
+    }
+
+    private function resourceNamePattern($name)
+    {
+        // Centreon separates search terms on whitespace and alternatives on commas.
+        $literal = preg_replace_callback('/[\s,]/u', static function ($match) {
+            return sprintf('\\x{%X}', mb_ord($match[0], 'UTF-8'));
+        }, preg_quote($name));
+        return '^' . $literal . '$';
     }
 
     private function customVariables($rows, $services)

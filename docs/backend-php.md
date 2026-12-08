@@ -37,6 +37,12 @@ Installer également le point de redirection dans le répertoire web de NagVis :
 sudo install -m 0644 centreon-resource.php /usr/share/nagvis/share/server/core/centreon-resource.php
 ```
 
+Pour désinstaller la redirection, rétablir d’abord les anciennes URL dans NagVis, y compris les URL définies directement sur les objets. Supprimer ensuite le fichier installé.
+
+```bash
+sudo rm -- /usr/share/nagvis/share/server/core/centreon-resource.php
+```
+
 Dans **Options → Configuration générale → defaults**, reporter les valeurs ci-dessous. Elles supposent NagVis sous `/nagvis` et Centreon sous `/centreon` sur la même origine. Conserver les réglages de chemins existants, notamment `htmlbase` et `htmlcgi`. Dans l’IHM, coller uniquement la valeur de chaque champ, sans guillemets. Le clic utilise la session NagVis existante et le lecteur SQL du backend. Centreon applique ensuite les droits de la session Centreon.
 
 ```ini
@@ -52,7 +58,7 @@ service_downtime_url="/nagvis/server/core/centreon-resource.php?backend=[backend
 service_ack_url="/nagvis/server/core/centreon-resource.php?backend=[backend_id]&map=[map_name]&object=[obj_id]"
 ```
 
-Les hôtes et services ouvrent leur panneau de détail. Les groupes Centreon ouvrent une liste filtrée par identifiant de groupe. Pour les groupes dynamiques et agrégations propres à NagVis, le lien lance une recherche textuelle sur le nom ; pour afficher une sélection précise, enregistrer le filtre voulu dans Centreon et copier son URL dans l’objet NagVis. Adapter `centreon_php` si le backend porte un autre nom.
+Un clic sur un hôte ouvre sa fiche et remplit la recherche Centreon pour afficher cet hôte et ses services. Un clic sur un service cible son nom et celui de son hôte dans la liste et ouvre sa fiche. Les liens de maintenance et d’acquittement utilisent la même recherche. Les groupes Centreon ouvrent une liste filtrée par identifiant de groupe. Pour les groupes dynamiques et agrégations propres à NagVis, le lien lance une recherche textuelle sur le nom ; pour afficher une sélection précise, enregistrer le filtre voulu dans Centreon et copier son URL dans l’objet NagVis. Adapter `centreon_php` si le backend porte un autre nom.
 
 Les quatre liens de menu ouvrent la fiche ciblée ; choisir et confirmer l’acquittement ou la maintenance dans Centreon. Dans le modèle contextuel standard de NagVis 1.10.7, l’entrée associée à `host_ack_url` est libellée « replanifier le prochain contrôle ». L’action d’acquittement native de NagVis est distincte. Pour ouvrir les sous-cartes, la valeur native de `mapurl` est `[htmlbase]/index.php?mod=Map&act=view&show=[map_name]`.
 
@@ -73,7 +79,7 @@ NagVis 1.10.7 et Centreon Web 23.10.11 étaient installés sous la même origine
 
 | Clic depuis la carte | Résultat dans Centreon |
 | --- | --- |
-| Hôte et service | Panneau de détail de `centreon-local`, puis de son service `REST-CRITICAL` avec l’état Critical. |
+| Hôte et service | Fiche de `centreon-local` ouverte avec cinq lignes (l’hôte et ses quatre services). Clic sur `REST-CRITICAL` : une seule ligne et la fiche du service ouverte. |
 | Groupes | Filtre `lab-hosts` avec six ressources. Filtre `lab-services` avec quatre services. |
 | Groupe dynamique et agrégation | Recherche sur le nom de l’objet. Les deux exemples ont retrouvé respectivement `REST-OK` et `REST-WARNING`. |
 | Menu contextuel hôte et service | Les entrées de maintenance et de replanification ouvrent la fiche dans un nouvel onglet. Aucune action de supervision soumise. |
