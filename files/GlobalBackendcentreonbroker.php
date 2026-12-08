@@ -777,6 +777,62 @@ class GlobalBackendcentreonbroker implements GlobalBackendInterface {
         return $parents;
     }
 
+    /** Resolve a NagVis click using the same read-only connection and poller as the map. */
+    public function resourcesUrl($type, $name, $service = null)
+    {
+        $base = '/centreon/monitoring/resources';
+        if (in_array($type, ['dyngroup', 'aggr'], true)) {
+            // These NagVis objects have no corresponding Centreon resource ID.
+            $criteria = ['name' => 'search', 'value' => $name];
+            return $base . '?filter=' . rawurlencode(json_encode(['criterias' => [$criteria]], JSON_THROW_ON_ERROR));
+        }
+
+        $sql = [
+            'host' => 'SELECT h.host_id FROM hosts h WHERE h.enabled=1 AND h.name=?',
+            'service' => 'SELECT h.host_id, s.service_id FROM hosts h JOIN services s ON s.host_id=h.host_id
+                          WHERE h.enabled=1 AND s.enabled=1 AND h.name=? AND s.description=?',
+            'hostgroup' => 'SELECT DISTINCT g.hostgroup_id AS id FROM hostgroups g
+                            JOIN hosts_hostgroups m ON m.hostgroup_id=g.hostgroup_id
+                            JOIN hosts h ON h.host_id=m.host_id WHERE h.enabled=1 AND g.name=?',
+            'servicegroup' => 'SELECT DISTINCT g.servicegroup_id AS id FROM servicegroups g
+                               JOIN services_servicegroups m ON m.servicegroup_id=g.servicegroup_id
+                               JOIN services s ON s.host_id=m.host_id AND s.service_id=m.service_id
+                               JOIN hosts h ON h.host_id=s.host_id WHERE h.enabled=1 AND s.enabled=1 AND g.name=?',
+        ];
+        if (!isset($sql[$type])) {
+            throw new InvalidArgumentException('Type inconnu');
+        }
+        $query = $sql[$type];
+        $params = $type === 'service' ? [$name, $service] : [$name];
+        if ($this->_instanceId) {
+            $query .= ' AND h.instance_id=?';
+            $params[] = $this->_instanceId;
+        }
+        $stmt = $this->_dbh->prepare($query . ' LIMIT 2');
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (count($rows) !== 1) {
+            return null;
+        }
+        $row = $rows[0];
+        if (isset($row['id'])) {
+            $criteria = ['name' => $type === 'hostgroup' ? 'host_groups' : 'service_groups',
+                         'value' => [['id' => (int) $row['id'], 'name' => $name]]];
+            return $base . '?filter=' . rawurlencode(json_encode(['criterias' => [$criteria]], JSON_THROW_ON_ERROR));
+        }
+
+        $id = (int) $row['host_id'];
+        $uuid = 'h' . $id;
+        $endpoint = '/centreon/api/latest/monitoring/resources/hosts/' . $id;
+        if ($type === 'service') {
+            $id = (int) $row['service_id'];
+            $uuid .= '-s' . $id;
+            $endpoint .= '/services/' . $id;
+        }
+        $details = ['id' => $id, 'uuid' => $uuid, 'tab' => 'details', 'resourcesDetailsEndpoint' => $endpoint];
+        return $base . '?details=' . rawurlencode(json_encode($details, JSON_THROW_ON_ERROR));
+    }
+
     private function customVariables($rows, $services)
     {
         $variables = [];
